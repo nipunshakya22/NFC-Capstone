@@ -20,6 +20,7 @@ import { createStackNavigator } from '@react-navigation/stack';
 import { LanguageProvider, useLanguage } from './src/hooks/useLanguage';
 import LanguageSelector from './src/components/LanguageSelector';
 import nfcManager from './src/services/nfc/nfcmanager';
+import { API_CONFIG } from './src/constants/config';
 
 const Stack = createStackNavigator();
 
@@ -31,16 +32,7 @@ const STORAGE_KEYS = {
 };
 
 // ============ API CONFIGURATION ============
-// For Android Emulator use: http://10.0.2.2:5000/api
-// For iOS Simulator use:    http://localhost:5000/api
-// For physical device use:  http://<your-machine-ip>:5000/api
-// Port must match your backend server.js PORT (default 3000)
-// Android emulator: 10.0.2.2 maps to your host machine's localhost
-// iOS simulator:    localhost works directly
-// Physical device:  replace with your machine's local IP e.g. 192.168.1.x
-const API_BASE_URL = Platform.OS === 'android'
-  ? 'http://10.0.2.2:3000/api'
-  : 'http://localhost:3000/api';
+const API_BASE_URL = API_CONFIG.BASE_URL;
 
 // ============ API CLIENT ============
 const buildHeaders = (token) => {
@@ -229,7 +221,7 @@ const AuthProvider = ({ children }) => {
   const login = async (identifier, password) => {
     setIsLoading(true);
     try {
-      const res = await api.post('/auth/login', { identifier, password });
+      const res = await api.post('/auth/login', { identifier, email: identifier, password });
       const authToken = res.token || res.data?.token;
       const authUser  = res.user  || res.data?.user;
       if (!authToken || !authUser) throw new Error('Login succeeded but server did not return token/user.');
@@ -246,7 +238,7 @@ const AuthProvider = ({ children }) => {
     setIsLoading(true);
     try {
       const res = await api.post('/auth/register', {
-        fullName: userData.fullName,
+        name: userData.fullName,
         email: userData.email,
         mobileNumber: userData.mobileNumber,
         password: userData.password,
@@ -651,6 +643,7 @@ const DashboardScreen = ({ navigation }) => {
   const { t } = useLanguage();
   const { colors } = useTheme();
   const [balance, setBalance] = useState(null);
+  const [isBalanceVisible, setIsBalanceVisible] = useState(true);
   const [cardNumber, setCardNumber] = useState('');
   const [lastRechargeDate, setLastRechargeDate] = useState('');
   const [transactions, setTransactions] = useState([]);
@@ -722,9 +715,23 @@ const DashboardScreen = ({ navigation }) => {
 
       <ScrollView showsVerticalScrollIndicator={false}>
         <View style={styles.balanceCard}>
-          <Text style={styles.balanceLabel}>{t('dashboard.wallet_balance')}</Text>
+          <View style={styles.balanceHeaderRow}>
+            <Text style={styles.balanceLabel}>{t('dashboard.wallet_balance')}</Text>
+            <TouchableOpacity
+              style={styles.balanceToggleButton}
+              onPress={() => setIsBalanceVisible((prev) => !prev)}
+              accessibilityRole="button"
+              accessibilityLabel={isBalanceVisible ? 'Hide wallet balance' : 'Show wallet balance'}
+            >
+              <Icon
+                name={isBalanceVisible ? 'eye-off-outline' : 'eye-outline'}
+                size={20}
+                color="#FFFFFF"
+              />
+            </TouchableOpacity>
+          </View>
           <Text style={styles.balanceAmount}>
-            NPR {balance !== null ? balance.toLocaleString() : '—'}
+            NPR {balance !== null ? (isBalanceVisible ? balance.toLocaleString() : '••••••') : '—'}
           </Text>
           <View style={styles.cardFooter}>
             <View>
@@ -1574,8 +1581,10 @@ const styles = StyleSheet.create({
   avatar: { width: 48, height: 48, borderRadius: 24, backgroundColor: '#0F4C8120', justifyContent: 'center', alignItems: 'center' },
   avatarText: { fontSize: 18, fontWeight: 'bold', color: '#0F4C81' },
   balanceCard: { backgroundColor: '#0F4C81', margin: 16, padding: 20, borderRadius: 20, shadowColor: '#000000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.2, shadowRadius: 8, elevation: 6 },
+  balanceHeaderRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   balanceLabel: { fontSize: 12, color: '#FFFFFFCC', marginBottom: 8 },
-  balanceAmount: { fontSize: 36, fontWeight: 'bold', color: '#FFFFFF', marginBottom: 20 },
+  balanceToggleButton: { padding: 4, marginBottom: 4 },
+  balanceAmount: { fontSize: 36, fontWeight: 'bold', color: '#FFFFFF', marginBottom: 20, marginTop: 2 },
   cardFooter: { flexDirection: 'row', justifyContent: 'space-between', paddingTop: 16, borderTopWidth: 1, borderTopColor: '#FFFFFF20' },
   cardFooterLabel: { fontSize: 10, color: '#FFFFFF99', marginBottom: 4 },
   cardFooterValue: { fontSize: 12, fontWeight: '500', color: '#FFFFFF' },
